@@ -159,11 +159,19 @@ func (t *mapIdentityTable) registerNew(id StableAttr, child *Inode, exclusive bo
 
 // node resolves a (nodeid, fh) pair as sent by the kernel. fh may be 0,
 // in which case the returned *fileEntry is the always-present
-// placeholder entry for "no file handle".
+// placeholder entry for "no file handle". Out-of-bounds fh values
+// return a nil *fileEntry rather than panicking.
 func (t *mapIdentityTable) node(nodeID uint64, fh uint64) (*nodeEntry, *fileEntry) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	return t.nodes[nodeID], t.files[fh]
+	e := t.nodes[nodeID]
+	if fh == 0 {
+		return e, t.files[0]
+	}
+	if fh > 0 && fh < uint64(len(t.files)) {
+		return e, t.files[fh]
+	}
+	return e, nil
 }
 
 func (t *mapIdentityTable) forget(n *Inode) {
@@ -242,14 +250,17 @@ func (t *mapIdentityTable) registerFile(e *nodeEntry, f FileHandle, flags uint32
 // firstOpenFile returns any currently-open FileHandle recorded on e,
 // plus a func that must be called once the caller is done using it.
 // Used to fake a file handle for kernel requests that don't supply one
-// (eg. GETATTR without an explicit fh).
+// (eg. GETATTR without an explicit fh). Stale/out-of-bounds entries in
+// openFiles are skipped.
 func (t *mapIdentityTable) firstOpenFile(e *nodeEntry) (FileHandle, func()) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	for _, fh := range e.openFiles {
-		fe := t.files[fh]
-		fe.wg.Add(1)
-		return fe.file, fe.wg.Done
+		if fh < uint32(len(t.files)) && t.files[fh] != nil {
+			fe := t.files[fh]
+			fe.wg.Add(1)
+			return fe.file, fe.wg.Done
+		}
 	}
 	return nil, func() {}
 }
@@ -258,6 +269,10 @@ func (t *mapIdentityTable) firstOpenFile(e *nodeEntry) (FileHandle, func()) {
 // and returns that entry and the fileEntry. The fh number itself does
 // not become reusable until recycleFile is called - the caller may
 // still need to run release callbacks against the fileEntry first.
+//
+// Defensive guards treat corrupted fh / openFiles / nodeIndex state as
+// a no-op (return entry nil) rather than panicking, which can arise in
+// concurrent multi-mount scenarios.
 func (t *mapIdentityTable) detachFile(nodeID uint64, fh uint64) (*nodeEntry, *fileEntry) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
@@ -268,11 +283,39 @@ func (t *mapIdentityTable) detachFile(nodeID uint64, fh uint64) (*nodeEntry, *fi
 	}
 	var entry *fileEntry
 	if fh > 0 {
-		last := len(e.openFiles) - 1
+		if fh >= uint64(len(t.files)) || t.files[fh] == nil {
+			return e, nil
+		}
 		entry = t.files[fh]
+
+		if len(e.openFiles) == 0 {
+			return e, nil
+		}
+
+		last := len(e.openFiles) - 1
+
+		// Validate nodeIndex is within bounds AND points to this fh.
+		if entry.nodeIndex < 0 || entry.nodeIndex > last || e.openFiles[entry.nodeIndex] != uint32(fh) {
+			found := false
+			for i, handleVal := range e.openFiles {
+				if handleVal == uint32(fh) {
+					entry.nodeIndex = i
+					found = true
+					break
+				}
+			}
+			if !found {
+				return e, nil
+			}
+			last = len(e.openFiles) - 1
+		}
+
 		if last != entry.nodeIndex {
-			e.openFiles[entry.nodeIndex] = e.openFiles[last]
-			t.files[e.openFiles[entry.nodeIndex]].nodeIndex = entry.nodeIndex
+			movedFileHandle := e.openFiles[last]
+			e.openFiles[entry.nodeIndex] = movedFileHandle
+			if movedFileHandle < uint32(len(t.files)) && t.files[movedFileHandle] != nil {
+				t.files[movedFileHandle].nodeIndex = entry.nodeIndex
+			}
 		}
 		e.openFiles = e.openFiles[:last]
 	}
@@ -283,5 +326,6 @@ func (t *mapIdentityTable) detachFile(nodeID uint64, fh uint64) (*nodeEntry, *fi
 func (t *mapIdentityTable) recycleFile(fh uint32) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
+	t.files[fh] = nil
 	t.freeFiles = append(t.freeFiles, fh)
 }

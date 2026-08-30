@@ -54,6 +54,13 @@ type fileEntry struct {
 	wg sync.WaitGroup
 }
 
+func fileHandleOf(f *fileEntry) FileHandle {
+	if f == nil {
+		return nil
+	}
+	return f.file
+}
+
 // ServerCallbacks are calls into the kernel to manipulate the inode,
 // entry and page cache.  They are stubbed so filesystems can be
 // unittested without mounting them.
@@ -460,7 +467,7 @@ func (b *rawBridge) SetDebug(debug bool) {}
 func (b *rawBridge) GetAttr(cancel <-chan struct{}, input *fuse.GetAttrIn, out *fuse.AttrOut) fuse.Status {
 	e, fEntry := b.entry(input.NodeId, input.Fh())
 	n := e.inode
-	f := fEntry.file
+	f := fileHandleOf(fEntry)
 	if f == nil {
 		// The linux kernel doesnt pass along the file
 		// descriptor, so we have to fake it here.
@@ -502,7 +509,7 @@ func (b *rawBridge) SetAttr(cancel <-chan struct{}, in *fuse.SetAttrIn, out *fus
 	fh, _ := in.GetFh()
 
 	n, fEntry := b.inode(in.NodeId, fh)
-	f := fEntry.file
+	f := fileHandleOf(fEntry)
 
 	var errno = syscall.ENOTSUP
 	if fops, ok := n.ops.(NodeSetattrer); ok {
@@ -737,13 +744,14 @@ func (b *rawBridge) releaseBackingIDRef(e *nodeEntry) {
 
 func (b *rawBridge) Read(cancel <-chan struct{}, input *fuse.ReadIn, buf []byte) (fuse.ReadResult, fuse.Status) {
 	n, f := b.inode(input.NodeId, input.Fh)
+	fh := fileHandleOf(f)
 
 	ctx := &fuse.Context{Caller: input.Caller, Cancel: cancel}
 	if fops, ok := n.ops.(NodeReader); ok {
-		res, errno := fops.Read(ctx, f.file, buf, int64(input.Offset))
+		res, errno := fops.Read(ctx, fh, buf, int64(input.Offset))
 		return res, errnoToStatus(errno)
 	}
-	if fr, ok := f.file.(FileReader); ok {
+	if fr, ok := fh.(FileReader); ok {
 		res, errno := fr.Read(ctx, buf, int64(input.Offset))
 		return res, errnoToStatus(errno)
 	}
@@ -753,12 +761,13 @@ func (b *rawBridge) Read(cancel <-chan struct{}, input *fuse.ReadIn, buf []byte)
 
 func (b *rawBridge) GetLk(cancel <-chan struct{}, input *fuse.LkIn, out *fuse.LkOut) fuse.Status {
 	n, f := b.inode(input.NodeId, input.Fh)
+	fh := fileHandleOf(f)
 
 	ctx := &fuse.Context{Caller: input.Caller, Cancel: cancel}
 	if lops, ok := n.ops.(NodeGetlker); ok {
-		return errnoToStatus(lops.Getlk(ctx, f.file, input.Owner, &input.Lk, input.LkFlags, &out.Lk))
+		return errnoToStatus(lops.Getlk(ctx, fh, input.Owner, &input.Lk, input.LkFlags, &out.Lk))
 	}
-	if gl, ok := f.file.(FileGetlker); ok {
+	if gl, ok := fh.(FileGetlker); ok {
 		return errnoToStatus(gl.Getlk(ctx, input.Owner, &input.Lk, input.LkFlags, &out.Lk))
 	}
 	return fuse.ENOTSUP
@@ -766,22 +775,24 @@ func (b *rawBridge) GetLk(cancel <-chan struct{}, input *fuse.LkIn, out *fuse.Lk
 
 func (b *rawBridge) SetLk(cancel <-chan struct{}, input *fuse.LkIn) fuse.Status {
 	n, f := b.inode(input.NodeId, input.Fh)
+	fh := fileHandleOf(f)
 	ctx := &fuse.Context{Caller: input.Caller, Cancel: cancel}
 	if lops, ok := n.ops.(NodeSetlker); ok {
-		return errnoToStatus(lops.Setlk(ctx, f.file, input.Owner, &input.Lk, input.LkFlags))
+		return errnoToStatus(lops.Setlk(ctx, fh, input.Owner, &input.Lk, input.LkFlags))
 	}
-	if sl, ok := f.file.(FileSetlker); ok {
+	if sl, ok := fh.(FileSetlker); ok {
 		return errnoToStatus(sl.Setlk(ctx, input.Owner, &input.Lk, input.LkFlags))
 	}
 	return fuse.ENOTSUP
 }
 func (b *rawBridge) SetLkw(cancel <-chan struct{}, input *fuse.LkIn) fuse.Status {
 	n, f := b.inode(input.NodeId, input.Fh)
+	fh := fileHandleOf(f)
 	ctx := &fuse.Context{Caller: input.Caller, Cancel: cancel}
 	if lops, ok := n.ops.(NodeSetlkwer); ok {
-		return errnoToStatus(lops.Setlkw(ctx, f.file, input.Owner, &input.Lk, input.LkFlags))
+		return errnoToStatus(lops.Setlkw(ctx, fh, input.Owner, &input.Lk, input.LkFlags))
 	}
-	if sl, ok := f.file.(FileSetlkwer); ok {
+	if sl, ok := fh.(FileSetlkwer); ok {
 		return errnoToStatus(sl.Setlkw(ctx, input.Owner, &input.Lk, input.LkFlags))
 	}
 	return fuse.ENOTSUP
@@ -833,13 +844,14 @@ func (b *rawBridge) releaseFileEntry(nid uint64, fh uint64) (*nodeEntry, *fileEn
 
 func (b *rawBridge) Write(cancel <-chan struct{}, input *fuse.WriteIn, data []byte) (written uint32, status fuse.Status) {
 	n, f := b.inode(input.NodeId, input.Fh)
+	fh := fileHandleOf(f)
 
 	ctx := &fuse.Context{Caller: input.Caller, Cancel: cancel}
 	if wr, ok := n.ops.(NodeWriter); ok {
-		w, errno := wr.Write(ctx, f.file, data, int64(input.Offset))
+		w, errno := wr.Write(ctx, fh, data, int64(input.Offset))
 		return w, errnoToStatus(errno)
 	}
-	if fr, ok := f.file.(FileWriter); ok {
+	if fr, ok := fh.(FileWriter); ok {
 		w, errno := fr.Write(ctx, data, int64(input.Offset))
 		return w, errnoToStatus(errno)
 	}
@@ -849,11 +861,12 @@ func (b *rawBridge) Write(cancel <-chan struct{}, input *fuse.WriteIn, data []by
 
 func (b *rawBridge) Flush(cancel <-chan struct{}, input *fuse.FlushIn) fuse.Status {
 	n, f := b.inode(input.NodeId, input.Fh)
+	fh := fileHandleOf(f)
 	ctx := &fuse.Context{Caller: input.Caller, Cancel: cancel}
 	if fl, ok := n.ops.(NodeFlusher); ok {
-		return errnoToStatus(fl.Flush(ctx, f.file))
+		return errnoToStatus(fl.Flush(ctx, fh))
 	}
-	if fl, ok := f.file.(FileFlusher); ok {
+	if fl, ok := fh.(FileFlusher); ok {
 		return errnoToStatus(fl.Flush(ctx))
 	}
 	return 0
@@ -861,11 +874,12 @@ func (b *rawBridge) Flush(cancel <-chan struct{}, input *fuse.FlushIn) fuse.Stat
 
 func (b *rawBridge) Fsync(cancel <-chan struct{}, input *fuse.FsyncIn) fuse.Status {
 	n, f := b.inode(input.NodeId, input.Fh)
+	fh := fileHandleOf(f)
 	ctx := &fuse.Context{Caller: input.Caller, Cancel: cancel}
 	if fs, ok := n.ops.(NodeFsyncer); ok {
-		return errnoToStatus(fs.Fsync(ctx, f.file, input.FsyncFlags))
+		return errnoToStatus(fs.Fsync(ctx, fh, input.FsyncFlags))
 	}
-	if fs, ok := f.file.(FileFsyncer); ok {
+	if fs, ok := fh.(FileFsyncer); ok {
 		return errnoToStatus(fs.Fsync(ctx, input.FsyncFlags))
 	}
 	return fuse.ENOTSUP
@@ -873,11 +887,12 @@ func (b *rawBridge) Fsync(cancel <-chan struct{}, input *fuse.FsyncIn) fuse.Stat
 
 func (b *rawBridge) Fallocate(cancel <-chan struct{}, input *fuse.FallocateIn) fuse.Status {
 	n, f := b.inode(input.NodeId, input.Fh)
+	fh := fileHandleOf(f)
 	ctx := &fuse.Context{Caller: input.Caller, Cancel: cancel}
 	if a, ok := n.ops.(NodeAllocater); ok {
-		return errnoToStatus(a.Allocate(ctx, f.file, input.Offset, input.Length, input.Mode))
+		return errnoToStatus(a.Allocate(ctx, fh, input.Offset, input.Length, input.Mode))
 	}
-	if a, ok := f.file.(FileAllocater); ok {
+	if a, ok := fh.(FileAllocater); ok {
 		return errnoToStatus(a.Allocate(ctx, input.Offset, input.Length, input.Mode))
 	}
 	return fuse.ENOTSUP
@@ -953,8 +968,9 @@ func (b *rawBridge) ReadDir(cancel <-chan struct{}, input *fuse.ReadIn, out *fus
 
 func (b *rawBridge) readDirMaybeLookup(cancel <-chan struct{}, input *fuse.ReadIn, out *fuse.DirEntryList, lookup bool) fuse.Status {
 	n, f := b.inode(input.NodeId, input.Fh)
+	fh := fileHandleOf(f)
 
-	direnter, ok := f.file.(FileReaddirenter)
+	direnter, ok := fh.(FileReaddirenter)
 	if !ok {
 		return fuse.OK
 	}
@@ -990,7 +1006,7 @@ func (b *rawBridge) readDirMaybeLookup(cancel <-chan struct{}, input *fuse.ReadI
 	}
 
 	if input.Offset != f.dirOffset {
-		if sd, ok := f.file.(FileSeekdirer); ok {
+		if sd, ok := fh.(FileSeekdirer); ok {
 			errno := sd.Seekdir(ctx, input.Offset)
 			if errno != 0 {
 				return errnoToStatus(errno)
@@ -1069,7 +1085,7 @@ func (b *rawBridge) readDirMaybeLookup(cancel <-chan struct{}, input *fuse.ReadI
 		}
 
 		var child *Inode
-		if fileLookupper, ok := f.file.(FileLookuper); ok {
+		if fileLookupper, ok := fh.(FileLookuper); ok {
 			child, errno = fileLookupper.Lookup(ctx, de.Name, entryOut)
 		} else {
 			child, errno = b.lookup(ctx, n, de.Name, entryOut)
@@ -1100,11 +1116,12 @@ func (b *rawBridge) readDirMaybeLookup(cancel <-chan struct{}, input *fuse.ReadI
 
 func (b *rawBridge) FsyncDir(cancel <-chan struct{}, input *fuse.FsyncIn) fuse.Status {
 	n, f := b.inode(input.NodeId, input.Fh)
+	fh := fileHandleOf(f)
 	ctx := &fuse.Context{Caller: input.Caller, Cancel: cancel}
-	if fsd, ok := f.file.(FileFsyncdirer); ok {
+	if fsd, ok := fh.(FileFsyncdirer); ok {
 		return errnoToStatus(fsd.Fsyncdir(ctx, input.FsyncFlags))
 	} else if fs, ok := n.ops.(NodeFsyncer); ok {
-		return errnoToStatus(fs.Fsync(ctx, f.file, input.FsyncFlags))
+		return errnoToStatus(fs.Fsync(ctx, fh, input.FsyncFlags))
 	}
 
 	return fuse.ENOTSUP
@@ -1134,19 +1151,20 @@ func (b *rawBridge) CopyFileRange(cancel <-chan struct{}, in *fuse.CopyFileRange
 	n2, f2 := b.inode(in.NodeIdOut, in.FhOut)
 
 	sz, errno := cfr.CopyFileRange(&fuse.Context{Caller: in.Caller, Cancel: cancel},
-		f1.file, in.OffIn, n2, f2.file, in.OffOut, in.Len, in.Flags)
+		fileHandleOf(f1), in.OffIn, n2, fileHandleOf(f2), in.OffOut, in.Len, in.Flags)
 	return sz, errnoToStatus(errno)
 }
 
 func (b *rawBridge) Ioctl(cancel <-chan struct{}, in *fuse.IoctlIn, inbuf []byte, out *fuse.IoctlOut, outbuf []byte) (code fuse.Status) {
 	n, f := b.inode(in.NodeId, in.Fh)
+	fh := fileHandleOf(f)
 	if nio, ok := n.ops.(NodeIoctler); ok {
 		ctx := &fuse.Context{Caller: in.Caller, Cancel: cancel}
-		result, errno := nio.Ioctl(ctx, f.file, in.Cmd, in.Arg, inbuf, outbuf)
+		result, errno := nio.Ioctl(ctx, fh, in.Cmd, in.Arg, inbuf, outbuf)
 		out.Result = result
 		return errnoToStatus(errno)
 	}
-	if fio, ok := f.file.(FileIoctler); ok {
+	if fio, ok := fh.(FileIoctler); ok {
 		ctx := &fuse.Context{Caller: in.Caller, Cancel: cancel}
 		result, errno := fio.Ioctl(ctx, in.Cmd, in.Arg, inbuf, outbuf)
 		out.Result = result
@@ -1157,17 +1175,18 @@ func (b *rawBridge) Ioctl(cancel <-chan struct{}, in *fuse.IoctlIn, inbuf []byte
 
 func (b *rawBridge) Lseek(cancel <-chan struct{}, in *fuse.LseekIn, out *fuse.LseekOut) fuse.Status {
 	n, f := b.inode(in.NodeId, in.Fh)
+	fh := fileHandleOf(f)
 
 	ctx := &fuse.Context{Caller: in.Caller, Cancel: cancel}
 
 	ls, ok := n.ops.(NodeLseeker)
 	if ok {
 		off, errno := ls.Lseek(ctx,
-			f.file, in.Offset, in.Whence)
+			fh, in.Offset, in.Whence)
 		out.Offset = off
 		return errnoToStatus(errno)
 	}
-	if fs, ok := f.file.(FileLseeker); ok {
+	if fs, ok := fh.(FileLseeker); ok {
 		off, errno := fs.Lseek(ctx, in.Offset, in.Whence)
 		out.Offset = off
 		return errnoToStatus(errno)

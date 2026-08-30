@@ -32,10 +32,7 @@ func (b *rawBridge) setStatxTimeout(out *fuse.StatxOut) {
 
 func (b *rawBridge) Statx(cancel <-chan struct{}, in *fuse.StatxIn, out *fuse.StatxOut) fuse.Status {
 	n, fe := b.inode(in.NodeId, in.Fh)
-	var fh FileHandle
-	if fe != nil {
-		fh = fe.file
-	}
+	fh := fileHandleOf(fe)
 
 	ctx := &fuse.Context{Caller: in.Caller, Cancel: cancel}
 
