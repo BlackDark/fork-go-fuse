@@ -11,9 +11,9 @@ import (
 	"path/filepath"
 	"syscall"
 
-	"github.com/hanwen/go-fuse/v2/fuse"
-	"github.com/hanwen/go-fuse/v2/fuse/nodefs"
-	"github.com/hanwen/go-fuse/v2/internal"
+	"github.com/BlackDark/fork-go-fuse/v2/fuse"
+	"github.com/BlackDark/fork-go-fuse/v2/fuse/nodefs"
+	"github.com/BlackDark/fork-go-fuse/v2/internal"
 )
 
 type loopbackFileSystem struct {

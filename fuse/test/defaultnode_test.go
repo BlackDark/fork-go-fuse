@@ -9,9 +9,9 @@ import (
 	"path"
 	"testing"
 
-	"github.com/hanwen/go-fuse/v2/fuse"
-	"github.com/hanwen/go-fuse/v2/fuse/nodefs"
-	"github.com/hanwen/go-fuse/v2/internal/testutil"
+	"github.com/BlackDark/fork-go-fuse/v2/fuse"
+	"github.com/BlackDark/fork-go-fuse/v2/fuse/nodefs"
+	"github.com/BlackDark/fork-go-fuse/v2/internal/testutil"
 )
 
 func TestDefaultNodeGetAttr(t *testing.T) {

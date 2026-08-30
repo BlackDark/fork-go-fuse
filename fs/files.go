@@ -11,9 +11,9 @@ import (
 	"syscall"
 	"unsafe"
 
-	"github.com/hanwen/go-fuse/v2/fuse"
-	"github.com/hanwen/go-fuse/v2/internal/fallocate"
-	"github.com/hanwen/go-fuse/v2/internal/ioctl"
+	"github.com/BlackDark/fork-go-fuse/v2/fuse"
+	"github.com/BlackDark/fork-go-fuse/v2/internal/fallocate"
+	"github.com/BlackDark/fork-go-fuse/v2/internal/ioctl"
 	"golang.org/x/sys/unix"
 )
 

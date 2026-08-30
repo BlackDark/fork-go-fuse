@@ -14,8 +14,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/hanwen/go-fuse/v2/fs"
-	"github.com/hanwen/go-fuse/v2/internal/testutil"
+	"github.com/BlackDark/fork-go-fuse/v2/fs"
+	"github.com/BlackDark/fork-go-fuse/v2/internal/testutil"
 )
 
 func BenchmarkGoFuseMemoryRead(b *testing.B) {

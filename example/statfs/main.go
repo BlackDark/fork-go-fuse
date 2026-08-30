@@ -20,9 +20,9 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/hanwen/go-fuse/v2/benchmark"
-	"github.com/hanwen/go-fuse/v2/fs"
-	"github.com/hanwen/go-fuse/v2/fuse"
+	"github.com/BlackDark/fork-go-fuse/v2/benchmark"
+	"github.com/BlackDark/fork-go-fuse/v2/fs"
+	"github.com/BlackDark/fork-go-fuse/v2/fuse"
 )
 
 func main() {

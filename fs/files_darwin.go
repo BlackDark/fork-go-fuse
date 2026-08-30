@@ -9,8 +9,8 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/hanwen/go-fuse/v2/fuse"
-	"github.com/hanwen/go-fuse/v2/internal/utimens"
+	"github.com/BlackDark/fork-go-fuse/v2/fuse"
+	"github.com/BlackDark/fork-go-fuse/v2/internal/utimens"
 )
 
 func setBlocks(out *fuse.Attr) {

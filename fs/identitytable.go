@@ -9,7 +9,7 @@ import (
 	"runtime/debug"
 	"sync"
 
-	"github.com/hanwen/go-fuse/v2/fuse"
+	"github.com/BlackDark/fork-go-fuse/v2/fuse"
 )
 
 // nodeEntry is the per-nodeid state the kernel-facing tables need

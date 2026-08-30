@@ -1,12 +1,12 @@
 # Go-FUSE
 
 [![CI](https://github.com/hanwen/go-fuse/actions/workflows/ci.yml/badge.svg)](https://github.com/hanwen/go-fuse/actions/workflows/ci.yml)
-[![GoDoc](https://godoc.org/github.com/hanwen/go-fuse/v2/fs?status.svg)](https://godoc.org/github.com/hanwen/go-fuse/v2/fs)
+[![GoDoc](https://godoc.org/github.com/BlackDark/fork-go-fuse/v2/fs?status.svg)](https://godoc.org/github.com/BlackDark/fork-go-fuse/v2/fs)
 
 Go native bindings for the FUSE kernel module.
 
 Use
-[github.com/hanwen/go-fuse/v2/fs](https://godoc.org/github.com/hanwen/go-fuse/v2/fs)
+[github.com/BlackDark/fork-go-fuse/v2/fs](https://godoc.org/github.com/BlackDark/fork-go-fuse/v2/fs)
 library.  It follows the wire protocol closely, but provides
 convenient abstractions for building both node and path based file
 systems

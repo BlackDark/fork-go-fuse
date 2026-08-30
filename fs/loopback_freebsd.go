@@ -8,7 +8,7 @@ import (
 	"context"
 	"syscall"
 
-	"github.com/hanwen/go-fuse/v2/internal/xattr"
+	"github.com/BlackDark/fork-go-fuse/v2/internal/xattr"
 	"golang.org/x/sys/unix"
 )
 

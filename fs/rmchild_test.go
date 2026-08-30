@@ -10,7 +10,7 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/hanwen/go-fuse/v2/fuse"
+	"github.com/BlackDark/fork-go-fuse/v2/fuse"
 )
 
 func TestRmChildParallel(t *testing.T) {

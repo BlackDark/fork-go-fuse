@@ -8,7 +8,7 @@ import (
 	"os"
 	"testing"
 
-	"github.com/hanwen/go-fuse/v2/internal/testutil"
+	"github.com/BlackDark/fork-go-fuse/v2/internal/testutil"
 )
 
 func TestBufferPool(t *testing.T) {
